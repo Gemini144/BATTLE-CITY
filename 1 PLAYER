@@ -1,0 +1,177 @@
+import pygame
+import random
+
+pygame.init()
+
+# Screen
+WIDTH, HEIGHT = 520, 520
+TILE = 40
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Battle City - Python Edition")
+
+clock = pygame.time.Clock()
+FPS = 60
+
+# Colors
+BLACK = (0, 0, 0)
+GRAY = (130, 130, 130)
+RED = (220, 50, 50)
+GREEN = (50, 220, 50)
+YELLOW = (240, 240, 80)
+BLUE = (80, 80, 240)
+
+# Map (1=brick, 0=empty)
+level = [
+    "1111111111111",
+    "1000000000001",
+    "1011110111101",
+    "1000000000001",
+    "1011101110111",
+    "1000000000001",
+    "1110111110101",
+    "1000000000001",
+    "1011110111101",
+    "1000000000001",
+    "1111111111111"
+]
+
+walls = []
+
+for y, row in enumerate(level):
+    for x, col in enumerate(row):
+        if col == "1":
+            walls.append(pygame.Rect(x * TILE, y * TILE, TILE, TILE))
+
+# Player Tank
+player = pygame.Rect(200, 440, 36, 36)
+player_dir = "UP"
+player_speed = 3
+player_bullets = []
+
+# Enemy Tanks
+enemies = []
+enemy_bullets = []
+enemy_timer = 0
+
+def spawn_enemy():
+    x = random.choice([40, 240, 440])
+    return pygame.Rect(x, 40, 36, 36)
+
+# Game Loop
+running = True
+while running:
+    clock.tick(FPS)
+    screen.fill(BLACK)
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+    keys = pygame.key.get_pressed()
+
+    # Player movement
+    old_pos = player.copy()
+
+    if keys[pygame.K_w]:
+        player.y -= player_speed
+        player_dir = "UP"
+    if keys[pygame.K_s]:
+        player.y += player_speed
+        player_dir = "DOWN"
+    if keys[pygame.K_a]:
+        player.x -= player_speed
+        player_dir = "LEFT"
+    if keys[pygame.K_d]:
+        player.x += player_speed
+        player_dir = "RIGHT"
+
+    for wall in walls:
+        if player.colliderect(wall):
+            player = old_pos
+
+    # Shooting
+    if keys[pygame.K_SPACE]:
+        if len(player_bullets) < 1:
+            bx, by = player.center
+            if player_dir == "UP":
+                player_bullets.append(pygame.Rect(bx - 3, by - 20, 6, 10))
+            elif player_dir == "DOWN":
+                player_bullets.append(pygame.Rect(bx - 3, by + 10, 6, 10))
+            elif player_dir == "LEFT":
+                player_bullets.append(pygame.Rect(bx - 20, by - 3, 10, 6))
+            elif player_dir == "RIGHT":
+                player_bullets.append(pygame.Rect(bx + 10, by - 3, 10, 6))
+
+    # Player bullets
+    for bullet in player_bullets[:]:
+        if player_dir == "UP":
+            bullet.y -= 6
+        if player_dir == "DOWN":
+            bullet.y += 6
+        if player_dir == "LEFT":
+            bullet.x -= 6
+        if player_dir == "RIGHT":
+            bullet.x += 6
+
+        for wall in walls[:]:
+            if bullet.colliderect(wall):
+                walls.remove(wall)
+                player_bullets.remove(bullet)
+                break
+
+        for enemy in enemies[:]:
+            if bullet.colliderect(enemy):
+                enemies.remove(enemy)
+                player_bullets.remove(bullet)
+                break
+
+    # Enemy spawn
+    enemy_timer += 1
+    if enemy_timer > 120:
+        enemies.append(spawn_enemy())
+        enemy_timer = 0
+
+    # Enemy behavior
+    for enemy in enemies[:]:
+        enemy.y += 2
+
+        if random.randint(0, 60) == 1:
+            enemy_bullets.append(
+                pygame.Rect(enemy.centerx - 3, enemy.centery + 10, 6, 10)
+            )
+
+        if enemy.y > HEIGHT:
+            enemies.remove(enemy)
+
+    # Enemy bullets
+    for bullet in enemy_bullets[:]:
+        bullet.y += 5
+        if bullet.colliderect(player):
+            running = False
+
+        for wall in walls[:]:
+            if bullet.colliderect(wall):
+                walls.remove(wall)
+                enemy_bullets.remove(bullet)
+                break
+
+    # Draw walls
+    for wall in walls:
+        pygame.draw.rect(screen, RED, wall)
+
+    # Draw player
+    pygame.draw.rect(screen, GREEN, player)
+
+    # Draw enemies
+    for enemy in enemies:
+        pygame.draw.rect(screen, YELLOW, enemy)
+
+    # Draw bullets
+    for bullet in player_bullets:
+        pygame.draw.rect(screen, BLUE, bullet)
+    for bullet in enemy_bullets:
+        pygame.draw.rect(screen, WHITE, bullet)
+
+    pygame.display.update()
+
+pygame.quit()
